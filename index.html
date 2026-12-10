@@ -332,7 +332,11 @@ dialog::backdrop { background: #2f1e17a0; }
       <label class="store-label" for="shop"><span class="pin" aria-hidden="true"></span>주문할 카페</label>
       <div class="store-select"><select id="shop"></select></div>
       <span class="address" id="address"></span>
-      <div class="location-actions">
+      <div id="linked-shop-notice" class="muted" hidden>
+        다른 매장의 주문이 진행 중입니다. 이 링크에서는 공유받은 매장 메뉴를 볼 수 있습니다.
+        <a id="resume-order" class="menu-source-link">진행 중인 주문으로 돌아가기</a>
+      </div>
+      <div class="location-actions" id="location-actions">
         <button type="button" class="action setting" id="availability">메뉴 설정</button>
         <button type="button" class="action outline" id="share-order">링크 복사</button>
         <button type="button" class="action primary" id="start">주문 시작</button>
@@ -355,7 +359,7 @@ dialog::backdrop { background: #2f1e17a0; }
       <div class="status" id="activity" role="status"></div>
     </section>
   </main>
-  <div class="tray">
+  <div class="tray" id="order-tray">
     <div class="tray-count"><span class="tray-icon" aria-hidden="true"></span><div><span class="tray-label" id="tray-label">총 주문 수량</span><strong class="total" id="total" aria-live="polite">0잔</strong></div></div>
     <button type="button" class="action primary" id="review" disabled>주문 확인</button>
   </div>
@@ -431,7 +435,11 @@ const itemKey = (name,opts) => JSON.stringify([fold(name),opts]);
 const isAmericano = name => fold(name).includes("아메리카노") && !fold(name).includes("디카페인");
 const isBase = row => row.options.length === 0;
 const active = () => db.order?.status === "open";
-const selectedShop = () => active() ? db.order.shop : Number($("shop").value);
+const publicOrderUrl = "https://aonebiz.github.io/aone-cafe/";
+const linkedShopName = new URLSearchParams(location.search).get("shop");
+const linkedShop = shops.findIndex(([name])=>name===linkedShopName);
+const previewingLinkedShop = () => linkedShop>=0 && active() && db.order.shop!==linkedShop;
+const selectedShop = () => previewingLinkedShop() ? linkedShop : active() ? db.order.shop : Number($("shop").value);
 const shortDate = date => new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(date);
 let storageProblem = false;
 function load(){
@@ -439,6 +447,7 @@ function load(){
   catch { return {order:null,history:[],settings:{},selected:0}; }
 }
 let db = load();
+if(linkedShop>=0 && !active()) db.selected=linkedShop;
 function classify(name){
   const key=fold(name);
   const exact=presetCategories.find(category=>category.names.some(item=>fold(item)===key));
@@ -697,7 +706,7 @@ function settings(){
   });
 }
 function rowLabel(row){return [row.name,...row.options].join(" · ");}
-function showRow(row,index){
+function showRow(row,index,preview=false){
   const variant=!isBase(row);
   const line=node("div",undefined,variant?"line-item variant":"line-item");
   line.dataset.line=index;
@@ -714,13 +723,14 @@ function showRow(row,index){
   const nameGroup=node("div",undefined,"item-name");
   nameGroup.append(node("strong",name));
   if(variant) nameGroup.append(node("small",row.name));
-  if(!variant && isAmericano(row.name)){
+  if(!preview && !variant && isAmericano(row.name)){
     const opts=button("옵션 선택",()=>showOptions(row),"option-button");
     opts.setAttribute("aria-label",row.name+" 옵션");
     nameGroup.append(opts);
   }
   title.append(nameGroup);
   line.append(title);
+  if(preview) return line;
   const controls=node("div",undefined,"controls");
   const minus=button("−",()=>setQuantity(index,row.qty-1),"control minus");
   const plus=button("+",()=>setQuantity(active()?index:beginWith(row),row.qty+1),"control plus");
@@ -746,7 +756,6 @@ function refreshTotals(){
   $("review").disabled=total===0;
   $("tray-label").textContent=db.order?.status==="complete"?"완료된 주문":"총 주문 수량";
 }
-const publicOrderUrl = "https://aonebiz.github.io/aone-cafe/";
 async function copyModalText(control, successMessage){
   const status = $("modal-status");
   const text = control.value;
@@ -766,9 +775,11 @@ async function copyModalText(control, successMessage){
 }
 function shareOrder(){
   const shop = shops[selectedShop()][0];
+  const shareUrl = new URL(publicOrderUrl);
+  shareUrl.searchParams.set("shop",shop);
   const deadline = input("time");
   deadline.required = false;
-  const url = input("url",publicOrderUrl);
+  const url = input("url",shareUrl.href);
   url.readOnly = true;
   const message = node("textarea");
   message.readOnly = true;
@@ -778,9 +789,9 @@ function shareOrder(){
     message.value = [
       "[동네카페 모아 · 주문 안내]",
       `주문 매장: ${shop}`,
-      publicOrderUrl,
+      shareUrl.href,
       "",
-      `링크에서 안내된 매장 메뉴를 확인한 뒤 ${cutoff}이 채팅방으로 회신해 주세요.`,
+      `링크를 열어 매장 메뉴를 확인한 뒤 ${cutoff}이 채팅방으로 회신해 주세요.`,
       "회신 양식: 이름 / 메뉴 / ICE·HOT / 옵션 / 수량",
       "예시: 김에이원 / 아이스 아메리카노 / 샷 추가 / 1잔"
     ].join("\n");
@@ -820,14 +831,14 @@ function review(){
 function renderMenuNote(shop, other, count){
   const catalog=catalogFor(shop);
   const custom=Boolean(db.categoryMenus?.[shop]?.[currentCategory] || db.menus?.[shop]?.some(name=>classify(name)===currentCategory));
-  const previous=active() && !db.order.hasStoreMenus;
+  const previous=active() && !previewingLinkedShop() && !db.order.hasStoreMenus;
   const link=$("menu-source-link");
   link.hidden=other || !catalog || previous;
   if(!link.hidden) link.href=catalog.source;
   else link.removeAttribute("href");
-  $("menu-empty").hidden=other || count>0;
+  $("menu-empty").hidden=previewingLinkedShop() || other || count>0;
   const note=$("menu-note");
-  if(other) note.textContent="목록에 없는 음료를 입력하세요.";
+  if(other) note.textContent=previewingLinkedShop()?"이 매장의 기타 메뉴입니다.":"목록에 없는 음료를 입력하세요.";
   else if(previous) note.textContent="진행 중인 주문의 메뉴입니다. 새 주문부터 매장별 메뉴를 적용합니다.";
   else if(custom) note.textContent="이 매장에 직접 설정한 메뉴가 포함됩니다.";
   else if(!catalog) note.textContent="공통 메뉴 예시 · 이 지점의 공개 메뉴판 확인 전";
@@ -836,22 +847,26 @@ function renderMenuNote(shop, other, count){
 }
 function render(){
   const order=db.order;
+  const preview = previewingLinkedShop();
   $("shop").disabled=active();
-  $("shop").value=active()?order.shop:db.selected;
+  $("shop").value=preview?linkedShop:active()?order.shop:db.selected;
+  $("linked-shop-notice").hidden=!preview;
+  $("location-actions").hidden=preview;
+  $("order-tray").hidden=preview;
   const shop=selectedShop();
   $("address").textContent=shops[shop][1];
   $("start").hidden=active();
   $("cancel-order").hidden=!active();
-  $("state").textContent=active()?"접수 중":"대기";
-  $("state").classList.toggle("live",active());
-  const rows=active()?order.rows:menuRows(shop);
+  $("state").textContent=preview?"매장 메뉴":active()?"접수 중":"대기";
+  $("state").classList.toggle("live",!preview && active());
+  const rows=!preview && active()?order.rows:menuRows(shop);
   const visible=rows.map((row,index)=>({row,index})).filter(item=>item.row.category===currentCategory);
   const other=currentCategory==="other";
   $("menu-count").textContent=other?"":visible.filter(item=>item.row.preset).length+"개";
   renderMenuNote(shop,other,visible.length);
-  $("other-form").hidden=!other;
+  $("other-form").hidden=preview || !other;
   $("menu").hidden=visible.length===0;
-  $("menu").replaceChildren(...visible.map(({row,index})=>showRow(row,index)));
+  $("menu").replaceChildren(...visible.map(({row,index})=>showRow(row,index,preview)));
   for(const tab of $("categories").children){
     tab.setAttribute("aria-pressed",String(tab.dataset.category===currentCategory));
   }
@@ -860,6 +875,7 @@ function render(){
 }
 shops.forEach(([name,address],index)=>$("shop").add(new Option(name+" · "+address.split(" · ")[0],index)));
 $("shop").addEventListener("change",event=>{db.selected=Number(event.target.value);save();render();});
+$("resume-order").href=publicOrderUrl;
 $("start").addEventListener("click",openOrder);
 $("share-order").addEventListener("click",shareOrder);
 for(const category of categories){
