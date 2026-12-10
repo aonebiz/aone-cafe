@@ -132,6 +132,7 @@ main { padding: 14px 14px calc(110px + env(safe-area-inset-bottom)); }
 .address { display: block; color: var(--muted); font-size: 13px; margin-top: -2px; }
 .location-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; padding-top: 5px; border-top: 1px solid #f1e6da; }
 .location-actions .setting { background: transparent; color: var(--accent-dark); padding-left: 0; }
+.location-actions { flex-wrap: wrap; }
 .location-actions .primary { padding-inline: 14px; }
 .location-actions .cancel { color: #795042; background: transparent; padding-right: 0; }
 
@@ -343,6 +344,7 @@ dialog::backdrop { background: #2f1e17a0; }
       <span class="address" id="address"></span>
       <div class="location-actions">
         <button type="button" class="action setting" id="availability">메뉴 설정</button>
+        <button type="button" class="action outline" id="share-order">링크 복사</button>
         <button type="button" class="action primary" id="start">주문 시작</button>
         <button type="button" class="action cancel" id="cancel-order" hidden>주문 취소</button>
       </div>
@@ -754,6 +756,57 @@ function refreshTotals(){
   $("review").disabled=total===0;
   $("tray-label").textContent=db.order?.status==="complete"?"완료된 주문":"총 주문 수량";
 }
+const publicOrderUrl = "https://aonebiz.github.io/aone-cafe/";
+async function copyModalText(control, successMessage){
+  const status = $("modal-status");
+  const text = control.value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    control.focus();
+    control.select();
+    try {
+      if(!document.execCommand("copy")) throw new Error("Copy unavailable");
+    } catch {
+      status.textContent = "선택한 텍스트를 직접 복사하세요.";
+      return;
+    }
+  }
+  status.textContent = successMessage;
+}
+function shareOrder(){
+  const shop = shops[selectedShop()][0];
+  const deadline = input("time");
+  deadline.required = false;
+  const url = input("url",publicOrderUrl);
+  url.readOnly = true;
+  const message = node("textarea");
+  message.readOnly = true;
+  message.rows = 7;
+  const updateMessage = ()=>{
+    const cutoff = deadline.value ? `${deadline.value}까지 ` : "";
+    message.value = [
+      "[카페 주문 안내]",
+      `주문 매장: ${shop}`,
+      publicOrderUrl,
+      "",
+      `링크에서 안내된 매장 메뉴를 확인한 뒤 ${cutoff}이 채팅방으로 회신해 주세요.`,
+      "회신 양식: 이름 / 메뉴 / ICE·HOT / 옵션 / 수량",
+      "예시: 김에이원 / 아이스 아메리카노 / 샷 추가 / 1잔"
+    ].join("\n");
+  };
+  updateMessage();
+  deadline.addEventListener("input",updateMessage);
+  modal("직원에게 주문 안내 공유",[
+    field("주문 마감 시간 (선택)",deadline),
+    field("메뉴 확인 링크",url),
+    field("채팅방에 보낼 메시지",message)
+  ]);
+  $("modal-actions").append(
+    button("링크만 복사",()=>copyModalText(url,"링크를 복사했습니다."),"action outline"),
+    button("공지와 링크 복사",()=>copyModalText(message,"공지와 링크를 복사했습니다."),"action primary")
+  );
+}
 function review(){
   const rows=selectedRows();
   if(!rows.length) return;
@@ -771,14 +824,7 @@ function review(){
     db.history.push({shop:db.order.shop,completedAt:now,rows:selectedRows().map(row=>({...row}))});
     save();render();notice("완료된 주문을 저장했습니다.");
   });
-  const copy=button("주문 내용 복사",async ()=>{
-    try {await navigator.clipboard.writeText(message); $("modal-status").textContent="주문 내용을 복사했습니다.";}
-    catch {
-      output.focus();output.select();
-      const copied=document.execCommand("copy");
-      $("modal-status").textContent=copied?"주문 내용을 복사했습니다.":"선택한 텍스트를 직접 복사하세요.";
-    }
-  },"action outline");
+  const copy=button("주문 내용 복사",()=>copyModalText(output,"주문 내용을 복사했습니다."),"action outline");
   $("modal-actions").prepend(copy);
 }
 function renderMenuNote(shop, other, count){
@@ -825,6 +871,7 @@ function render(){
 shops.forEach(([name,address],index)=>$("shop").add(new Option(name+" · "+address.split(" · ")[0],index)));
 $("shop").addEventListener("change",event=>{db.selected=Number(event.target.value);save();render();});
 $("start").addEventListener("click",openOrder);
+$("share-order").addEventListener("click",shareOrder);
 for(const category of categories){
   const tab=button("",()=>selectCategory(category.id),"category-tab");
   const icon=node("span",undefined,"category-icon "+category.id);
