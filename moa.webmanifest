@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "동네카페 모아",
+  "short_name": "동네카페 모아",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7ede1",
+  "theme_color": "#f7ede1",
+  "icons": [
+    {
+      "src": "./moa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./moa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

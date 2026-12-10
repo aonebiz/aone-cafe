@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<link rel="manifest" href="./cafe.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="./cafe-app-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./cafe-app-192.png">
-<meta name="apple-mobile-web-app-title" content="카페 주문">
+<link rel="manifest" href="./moa.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./moa-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./moa-192.png">
+<meta name="apple-mobile-web-app-title" content="동네카페 모아">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7ede1">
-<title>카페 주문 · 에이원손해사정</title>
+<title>동네카페 모아</title>
 <style>
 :root {
   font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
@@ -57,17 +57,7 @@ h2 { font-size: 20px; letter-spacing: -.042em; }
   margin: 0 2px 10px;
 }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 780; }
-.mark {
-  display: grid;
-  width: 29px;
-  height: 29px;
-  place-items: center;
-  border-radius: 9px 9px 9px 3px;
-  background: var(--espresso);
-  color: #ffeddb;
-  font-size: 16px;
-  font-weight: 860;
-}
+.mark { width: 26px; height: 26px; border-radius: 7px; flex: none; }
 .state {
   display: inline-flex;
   align-items: center;
@@ -332,9 +322,9 @@ dialog::backdrop { background: #2f1e17a0; }
 <body>
 <div class="app">
   <header class="hero">
-    <div class="bar"><div class="brand"><span class="mark" aria-hidden="true">A</span>에이원손해사정</div><span class="state" id="state">대기</span></div>
+    <div class="bar"><div class="brand"><img class="mark" src="./moa-192.png" alt="" width="26" height="26">동네카페 모아</div><span class="state" id="state">대기</span></div>
     <div class="banner">
-      <div class="banner-copy"><h1>카페 주문</h1><p>불러주는 메뉴를<br>바로 담으세요.</p></div>
+      <div class="banner-copy"><h1>동네카페 모아</h1><p>가까운 카페 메뉴를 보고,<br>주문을 한곳에 모아요.</p></div>
     </div>
   </header>
   <main>
@@ -786,7 +776,7 @@ function shareOrder(){
   const updateMessage = ()=>{
     const cutoff = deadline.value ? `${deadline.value}까지 ` : "";
     message.value = [
-      "[카페 주문 안내]",
+      "[동네카페 모아 · 주문 안내]",
       `주문 매장: ${shop}`,
       publicOrderUrl,
       "",
