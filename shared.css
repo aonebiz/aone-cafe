@@ -1,0 +1,16 @@
+.shared-panel { margin: 0 0 14px; }
+.shared-panel h2 { margin-bottom: 5px; }
+.shared-panel p { color: var(--muted); font-size: 14px; }
+.shared-actions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
+.shared-actions .action { flex: 1 0 auto; }
+.shared-list { display: grid; gap: 6px; margin-top: 9px; }
+.shared-list .action { text-align: left; white-space: normal; height: auto; padding: 8px; }
+.shared-summary { margin-top: 8px; padding: 9px 0 0; border-top: 1px solid var(--edge); }
+.shared-summary summary { cursor: pointer; font-weight: 750; padding: 6px 0; }
+.shared-summary ul { margin: 0; padding: 0; list-style: none; }
+.shared-summary li { padding: 5px 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; }
+.room-hint { display: block; margin-top: 7px; font-size: 13px; color: var(--muted); }
+.guest-wait .store-panel, .guest-wait .menu-section, .guest-wait .tray,
+.shared-closed .menu-section, .shared-closed .tray { display: none; }
+.guest-room .store-panel .location-actions { display: none; }
+.shared-panel .status { color: var(--accent-dark); }

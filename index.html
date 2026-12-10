@@ -318,6 +318,7 @@ dialog::backdrop { background: #2f1e17a0; }
 .menu-source-link { color:var(--accent-dark); font-size:13px; font-weight:750; text-underline-offset:3px; }
 .menu-empty { margin:3px 0 9px; width:100%; }
 </style>
+<link rel="stylesheet" href="./shared.css">
 </head>
 <body>
 <div class="app">
@@ -328,7 +329,7 @@ dialog::backdrop { background: #2f1e17a0; }
     </div>
   </header>
   <main>
-    <section class="location" aria-label="카페 선택">
+    <section class="location store-panel" aria-label="카페 선택">
       <label class="store-label" for="shop"><span class="pin" aria-hidden="true"></span>주문할 카페</label>
       <div class="store-select"><select id="shop"></select></div>
       <span class="address" id="address"></span>
@@ -338,7 +339,6 @@ dialog::backdrop { background: #2f1e17a0; }
       </div>
       <div class="location-actions" id="location-actions">
         <button type="button" class="action setting" id="availability">메뉴 설정</button>
-        <button type="button" class="action outline" id="share-order">링크 복사</button>
         <button type="button" class="action primary" id="start">주문 시작</button>
         <button type="button" class="action cancel" id="cancel-order" hidden>주문 취소</button>
       </div>
@@ -357,6 +357,17 @@ dialog::backdrop { background: #2f1e17a0; }
       </form>
       <div class="menu" id="menu"></div>
       <div class="status" id="activity" role="status"></div>
+    </section>
+    <section class="shared-panel" id="shared-panel" aria-labelledby="shared-heading">
+      <h2 id="shared-heading">공유 주문방</h2>
+      <p class="status" id="shared-status" role="status"></p>
+      <div class="shared-actions" id="shared-actions"></div>
+      <div class="shared-list" id="shared-rooms"></div>
+      <details class="shared-summary" id="shared-summary" hidden>
+        <summary id="shared-total-label"></summary>
+        <ul id="shared-totals"></ul>
+        <ul id="shared-orders"></ul>
+      </details>
     </section>
   </main>
   <div class="tray" id="order-tray">
@@ -773,42 +784,8 @@ async function copyModalText(control, successMessage){
   }
   status.textContent = successMessage;
 }
-function shareOrder(){
-  const shop = shops[selectedShop()][0];
-  const shareUrl = new URL(publicOrderUrl);
-  shareUrl.searchParams.set("shop",shop);
-  const deadline = input("time");
-  deadline.required = false;
-  const url = input("url",shareUrl.href);
-  url.readOnly = true;
-  const message = node("textarea");
-  message.readOnly = true;
-  message.rows = 7;
-  const updateMessage = ()=>{
-    const cutoff = deadline.value ? `${deadline.value}까지 ` : "";
-    message.value = [
-      "[동네카페 모아 · 주문 안내]",
-      `주문 매장: ${shop}`,
-      shareUrl.href,
-      "",
-      `링크를 열어 매장 메뉴를 확인한 뒤 ${cutoff}이 채팅방으로 회신해 주세요.`,
-      "회신 양식: 이름 / 메뉴 / ICE·HOT / 옵션 / 수량",
-      "예시: 김에이원 / 아이스 아메리카노 / 샷 추가 / 1잔"
-    ].join("\n");
-  };
-  updateMessage();
-  deadline.addEventListener("input",updateMessage);
-  modal("직원에게 주문 안내 공유",[
-    field("주문 마감 시간 (선택)",deadline),
-    field("메뉴 확인 링크",url),
-    field("채팅방에 보낼 메시지",message)
-  ]);
-  $("modal-actions").append(
-    button("링크만 복사",()=>copyModalText(url,"링크를 복사했습니다."),"action outline"),
-    button("공지와 링크 복사",()=>copyModalText(message,"공지와 링크를 복사했습니다."),"action primary")
-  );
-}
 function review(){
+  if(typeof shared!=="undefined" && shared.room) return sharedReview();
   const rows=selectedRows();
   if(!rows.length) return;
   const shop=shops[db.order.shop][0];
@@ -877,7 +854,6 @@ shops.forEach(([name,address],index)=>$("shop").add(new Option(name+" · "+addre
 $("shop").addEventListener("change",event=>{db.selected=Number(event.target.value);save();render();});
 $("resume-order").href=publicOrderUrl;
 $("start").addEventListener("click",openOrder);
-$("share-order").addEventListener("click",shareOrder);
 for(const category of categories){
   const tab=button("",()=>selectCategory(category.id),"category-tab");
   const icon=node("span",undefined,"category-icon "+category.id);
@@ -894,5 +870,7 @@ $("cancel-order").addEventListener("click",()=>modal("현재 주문 취소",[nod
 $("close").addEventListener("click",()=>$("modal").close());
 render();
 </script>
+<script src="./config.js"></script>
+<script src="./shared.js"></script>
 </body>
 </html>
